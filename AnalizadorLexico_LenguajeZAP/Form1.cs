@@ -2350,6 +2350,8 @@ namespace AnalizadorLexico_LenguajeZAP
             var bitacoraCiclos = new List<string>();
             var tacCiclos = OptimizadorCiclos.Optimizar(tacLocal, bitacoraCiclos);
             var pCiclos = OptimizadorCiclos.Optimizar(pLocal, bitacoraCiclos);
+            tacCiclos = OptimizadorLocal.Optimizar(tacCiclos, bitacoraCiclos);
+            pCiclos = OptimizadorLocal.Optimizar(pCiclos, bitacoraCiclos);
 
             var bitacoraGlobal = new List<string>();
             var tacGlobal = OptimizadorGlobal.Optimizar(tacCiclos, bitacoraGlobal);

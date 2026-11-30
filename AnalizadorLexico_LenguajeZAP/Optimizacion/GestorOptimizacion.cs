@@ -31,8 +31,8 @@ namespace AnalizadorLexico_LenguajeZAP
 
             codigo = OptimizadorLocal.Optimizar(codigo, bitacora);
             codigo = OptimizadorCiclos.Optimizar(codigo, bitacora);
-            codigo = OptimizadorGlobal.Optimizar(codigo, bitacora);
             codigo = OptimizadorLocal.Optimizar(codigo, bitacora);
+            codigo = OptimizadorGlobal.Optimizar(codigo, bitacora);
             codigo = OptimizadorMirilla.Optimizar(codigo, bitacora);
 
             var costoDespues = ReporteCostos.Evaluar(codigo);
@@ -52,8 +52,8 @@ namespace AnalizadorLexico_LenguajeZAP
 
                 codigoPOpt = OptimizadorLocal.Optimizar(codigoPOpt, bitacora);
                 codigoPOpt = OptimizadorCiclos.Optimizar(codigoPOpt, bitacora);
-                codigoPOpt = OptimizadorGlobal.Optimizar(codigoPOpt, bitacora);
                 codigoPOpt = OptimizadorLocal.Optimizar(codigoPOpt, bitacora);
+                codigoPOpt = OptimizadorGlobal.Optimizar(codigoPOpt, bitacora);
                 codigoPOpt = OptimizadorMirilla.Optimizar(codigoPOpt, bitacora);
 
                 costoPDespues = ReporteCostos.Evaluar(codigoPOpt);

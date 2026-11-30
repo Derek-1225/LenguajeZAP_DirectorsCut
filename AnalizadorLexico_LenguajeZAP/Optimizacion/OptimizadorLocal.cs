@@ -159,7 +159,22 @@ namespace AnalizadorLexico_LenguajeZAP
                     if (EsNumero(inst.Arg1, out _) || inst.Arg1.StartsWith("\""))
                         tablaConstantes[destino] = inst.Arg1;
                     else if (inst.Arg1 != destino)
-                        tablaCopias[destino] = inst.Arg1;
+                    {
+                        if (EsTemporal(inst.Arg1) && !EsTemporal(destino))
+                        {
+                            // No propagar un temporal en lugar de una variable de usuario ($x = t3 -> no convertir print $x en print t3)
+                            // para permitir la fusión y eliminación del temporal en Mirilla.
+                            tablaCopias[inst.Arg1] = destino;
+                            var firmasActualizar = new List<string>();
+                            foreach (var kv in subexpresiones)
+                                if (kv.Value == inst.Arg1) firmasActualizar.Add(kv.Key);
+                            foreach (var f in firmasActualizar) subexpresiones[f] = destino;
+                        }
+                        else
+                        {
+                            tablaCopias[destino] = inst.Arg1;
+                        }
+                    }
                 }
 
                 optimizado.Add(inst);
@@ -386,6 +401,9 @@ namespace AnalizadorLexico_LenguajeZAP
                 else if (inst.Arg2 == "0") { bitacora.Add($"[Local - Identidad] {inst.Arg1} ^ 0 -> 1"); inst.Operador = "="; inst.Arg1 = "1"; inst.Arg2 = "-"; }
             }
         }
+
+        private static bool EsTemporal(string s) =>
+            !string.IsNullOrEmpty(s) && s.StartsWith("t") && int.TryParse(s.Substring(1), out _);
 
         private static bool EsNumero(string s, out double val) =>
             double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out val);
