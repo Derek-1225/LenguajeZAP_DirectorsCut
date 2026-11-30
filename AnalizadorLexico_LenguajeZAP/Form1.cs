@@ -3123,6 +3123,7 @@ namespace AnalizadorLexico_LenguajeZAP
                     if (retTokens.Count > 0)
                     {
                         string valRet;
+                        string valRetTriplo;
                         if (retTokens.Count >= 2 && retTokens[0].Equals("run", StringComparison.OrdinalIgnoreCase))
                         {
                             string nombreFunc = retTokens[1];
@@ -3138,6 +3139,7 @@ namespace AnalizadorLexico_LenguajeZAP
                             string aridad = argsList.Count.ToString();
                             cuadruplos.Add(new Cuadruplo("CALL", nombreFunc, aridad, tempCall));
                             triplos.Add(new Triplo("CALL", nombreFunc, aridad));
+                            valRetTriplo = $"({triplos.Count - 1})";
                             tac.Add($"{tempCall} = call {nombreFunc}, {aridad}");
                             valRet = tempCall;
                         }
@@ -3146,9 +3148,10 @@ namespace AnalizadorLexico_LenguajeZAP
                             var resRet = CompiladorExpresiones.Compilar(retTokens, cuadruplos, triplos, tac);
                             RegistrarNotacionesEx(retTokens, infija, postfija, prefija);
                             valRet = resRet.ResultadoCuadruplo;
+                            valRetTriplo = resRet.ResultadoTriplo;
                         }
                         cuadruplos.Add(new Cuadruplo("RETURN", valRet, "-", "-"));
-                        triplos.Add(new Triplo("RETURN", valRet, "-"));
+                        triplos.Add(new Triplo("RETURN", valRetTriplo, "-"));
                         tac.Add($"return {valRet}");
                     }
                     else
@@ -3257,6 +3260,25 @@ namespace AnalizadorLexico_LenguajeZAP
                     cuadruplos.Add(new Cuadruplo("PRINT", contenido, "-", "-"));
                     triplos.Add(new Triplo("PRINT", contenido, "-"));
                     tac.Add($"print {contenido}");
+                    continue;
+                }
+                else if (lexemaMin == "input")
+                {
+                    index++;
+                    string varTarget = "";
+                    while (index < tokens.Count && tokens[index].Lexema != ";")
+                    {
+                        if (tokens[index].Lexema.StartsWith("$")) varTarget = tokens[index].Lexema;
+                        index++;
+                    }
+                    if (index < tokens.Count && tokens[index].Lexema == ";") index++;
+
+                    if (!string.IsNullOrEmpty(varTarget))
+                    {
+                        cuadruplos.Add(new Cuadruplo("INPUT", varTarget, "-", "-"));
+                        triplos.Add(new Triplo("INPUT", varTarget, "-"));
+                        tac.Add($"input {varTarget}");
+                    }
                     continue;
                 }
                 else if (lexemaMin == "if")

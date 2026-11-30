@@ -33,10 +33,23 @@ namespace AnalizadorLexico_LenguajeZAP
 
                         var modificadas = new HashSet<string>();
                         var conteoAsignaciones = new Dictionary<string, int>();
+                        int dentroFunc = 0;
 
                         for (int k = inicioCiclo + 1; k < finCiclo; k++)
                         {
                             var inst = lista[k];
+                            if (inst.Operador == "FUNC") { dentroFunc++; continue; }
+                            if (inst.Operador == "ENDFUNC") { if (dentroFunc > 0) dentroFunc--; continue; }
+                            if (dentroFunc > 0) continue;
+
+                            if (inst.Operador == "INPUT" && !string.IsNullOrEmpty(inst.Arg1) && inst.Arg1 != "-")
+                            {
+                                modificadas.Add(inst.Arg1);
+                                if (!conteoAsignaciones.ContainsKey(inst.Arg1)) conteoAsignaciones[inst.Arg1] = 0;
+                                conteoAsignaciones[inst.Arg1]++;
+                                continue;
+                            }
+
                             if (!string.IsNullOrEmpty(inst.Resultado) && inst.Resultado != "-" &&
                                 inst.Operador != "ifFalse" && inst.Operador != "ifTrue")
                             {
@@ -48,13 +61,18 @@ namespace AnalizadorLexico_LenguajeZAP
 
                         var invariantes = new List<InstruccionIntermedia>();
                         var indicesExtraidos = new HashSet<int>();
+                        dentroFunc = 0;
 
                         for (int k = inicioCiclo + 1; k < finCiclo; k++)
                         {
                             var inst = lista[k];
+                            if (inst.Operador == "FUNC") { dentroFunc++; continue; }
+                            if (inst.Operador == "ENDFUNC") { if (dentroFunc > 0) dentroFunc--; continue; }
+                            if (dentroFunc > 0) continue;
+
                             if (inst.Operador == "LABEL" || inst.Operador == "JUMP" ||
                                 inst.Operador == "ifFalse" || inst.Operador == "ifTrue" || inst.Operador == "PRINT" ||
-                                inst.Operador == "FUNC" || inst.Operador == "ENDFUNC" ||
+                                inst.Operador == "INPUT" || inst.Operador == "FUNC" || inst.Operador == "ENDFUNC" ||
                                 inst.Operador == "PARAM" || inst.Operador == "CALL" || inst.Operador == "RETURN")
                                 continue;
 
@@ -115,9 +133,15 @@ namespace AnalizadorLexico_LenguajeZAP
                     {
                         var modificadas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                         var conteoSto = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                        int dentroFuncP = 0;
                         for (int k = inicioCiclo + 1; k < i; k++)
                         {
-                            if ((lista[k].Operacion ?? "").ToUpperInvariant() == "STO" && !string.IsNullOrEmpty(lista[k].Argumento1))
+                            string opK = (lista[k].Operacion ?? "").ToUpperInvariant();
+                            if (opK == "FUNC") { dentroFuncP++; continue; }
+                            if (opK == "ENDFUNC") { if (dentroFuncP > 0) dentroFuncP--; continue; }
+                            if (dentroFuncP > 0) continue;
+
+                            if ((opK == "STO" || opK == "INP") && !string.IsNullOrEmpty(lista[k].Argumento1))
                             {
                                 string destVar = lista[k].Argumento1;
                                 modificadas.Add(destVar);
@@ -128,13 +152,20 @@ namespace AnalizadorLexico_LenguajeZAP
 
                         var invariantes = new List<InstruccionP>();
                         var indicesExtraidos = new HashSet<int>();
+                        dentroFuncP = 0;
 
                         for (int k = inicioCiclo + 1; k + 3 < i; k++)
                         {
                             string o0 = (lista[k].Operacion ?? "").ToUpperInvariant();
+                            if (o0 == "FUNC") { dentroFuncP++; continue; }
+                            if (o0 == "ENDFUNC") { if (dentroFuncP > 0) dentroFuncP--; continue; }
+                            if (dentroFuncP > 0) continue;
+
                             string o1 = (lista[k + 1].Operacion ?? "").ToUpperInvariant();
                             string o2 = (lista[k + 2].Operacion ?? "").ToUpperInvariant();
                             string o3 = (lista[k + 3].Operacion ?? "").ToUpperInvariant();
+                            if (o1 == "FUNC" || o1 == "ENDFUNC" || o2 == "FUNC" || o2 == "ENDFUNC" || o3 == "FUNC" || o3 == "ENDFUNC")
+                                continue;
 
                             bool carga0 = (o0 == "LIT") || (o0 == "LOD" && !modificadas.Contains(lista[k].Argumento1));
                             bool carga1 = (o1 == "LIT") || (o1 == "LOD" && !modificadas.Contains(lista[k + 1].Argumento1));

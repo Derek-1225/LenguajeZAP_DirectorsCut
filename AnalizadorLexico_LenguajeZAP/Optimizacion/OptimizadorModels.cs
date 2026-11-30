@@ -36,6 +36,7 @@ namespace AnalizadorLexico_LenguajeZAP
             if (Operador == "ifFalse") return $"ifFalse {Arg1} goto {Resultado}";
             if (Operador == "ifTrue") return $"ifTrue {Arg1} goto {Resultado}";
             if (Operador == "PRINT") return $"print {Arg1}";
+            if (Operador == "INPUT") return $"input {Arg1}";
             if (Operador == "=") return $"{Resultado} = {Arg1}";
             return $"{Resultado} = {Arg1} {Operador} {Arg2}";
         }
@@ -49,6 +50,29 @@ namespace AnalizadorLexico_LenguajeZAP
         public int CostoCiclosEstimado { get; set; }      // Peso computacional por tipo de op
         public List<string> BitacoraCambios { get; set; } = new List<string>();
 
+        private static int ContarVariablesEnTexto(string texto)
+        {
+            if (string.IsNullOrEmpty(texto)) return 0;
+            int conteo = 0;
+            bool enComillas = false;
+            for (int i = 0; i < texto.Length; i++)
+            {
+                char c = texto[i];
+                if (c == '"')
+                {
+                    enComillas = !enComillas;
+                    continue;
+                }
+                if (!enComillas && c == '$' && i + 1 < texto.Length && (char.IsLetterOrDigit(texto[i + 1]) || texto[i + 1] == '_'))
+                {
+                    conteo++;
+                    while (i + 1 < texto.Length && (char.IsLetterOrDigit(texto[i + 1]) || texto[i + 1] == '_'))
+                        i++;
+                }
+            }
+            return conteo;
+        }
+
         public static ReporteCostos Evaluar(List<InstruccionIntermedia> codigo)
         {
             var reporte = new ReporteCostos();
@@ -57,18 +81,25 @@ namespace AnalizadorLexico_LenguajeZAP
 
             foreach (var inst in codigo)
             {
-                if (inst.Operador == "LABEL" || inst.Operador == "FUNC" || inst.Operador == "ENDFUNC") continue;
+                if (inst.Operador == "LABEL") continue;
                 reporte.TotalInstrucciones++;
 
-                foreach (var op in new[] { inst.Arg1, inst.Arg2, inst.Resultado })
+                if (inst.Operador == "PRINT")
                 {
-                    if (string.IsNullOrEmpty(op) || op == "-") continue;
-                    if (op.StartsWith("t") && int.TryParse(op.Substring(1), out _))
-                        temporales.Add(op);
-                    else if (op.StartsWith("$") && !(inst.Operador == "CALL" && op == inst.Arg1))
+                    reporte.AccesosMemoria += ContarVariablesEnTexto(inst.Arg1);
+                }
+                else if (inst.Operador != "FUNC" && inst.Operador != "ENDFUNC")
+                {
+                    foreach (var op in new[] { inst.Arg1, inst.Arg2, inst.Resultado })
                     {
-                        variablesMemoria.Add(op);
-                        reporte.AccesosMemoria++;
+                        if (string.IsNullOrEmpty(op) || op == "-") continue;
+                        if (op.StartsWith("t") && int.TryParse(op.Substring(1), out _))
+                            temporales.Add(op);
+                        else if (op.StartsWith("$") && !(inst.Operador == "CALL" && op == inst.Arg1))
+                        {
+                            variablesMemoria.Add(op);
+                            reporte.AccesosMemoria++;
+                        }
                     }
                 }
 
@@ -80,6 +111,9 @@ namespace AnalizadorLexico_LenguajeZAP
                     case "CALL": reporte.CostoCiclosEstimado += 5; break;
                     case "RETURN": reporte.CostoCiclosEstimado += 3; break;
                     case "PARAM": reporte.CostoCiclosEstimado += 1; break;
+                    case "FUNC":
+                    case "ENDFUNC": reporte.CostoCiclosEstimado += 1; break;
+                    case "INPUT": reporte.CostoCiclosEstimado += 2; break;
                     case "+":
                     case "-":
                     case "==":
@@ -104,15 +138,21 @@ namespace AnalizadorLexico_LenguajeZAP
             var reporte = new ReporteCostos();
             int pilaActual = 0;
 
-            foreach (var inst in codigo)
+            for (int i = 0; i < codigo.Count; i++)
             {
+                var inst = codigo[i];
                 string op = (inst.Operacion ?? "").ToUpperInvariant();
-                if (op == "LABEL" || op == "FUNC" || op == "ENDFUNC") continue;
+                if (op == "LABEL") continue;
 
                 reporte.TotalInstrucciones++;
 
                 switch (op)
                 {
+                    case "FUNC":
+                    case "ENDFUNC":
+                        pilaActual = 0;
+                        reporte.CostoCiclosEstimado += 1;
+                        break;
                     case "LIT":
                         pilaActual++;
                         reporte.CostoCiclosEstimado += 1;
@@ -126,6 +166,14 @@ namespace AnalizadorLexico_LenguajeZAP
                         pilaActual = Math.Max(0, pilaActual - 1);
                         reporte.AccesosMemoria++;
                         reporte.CostoCiclosEstimado += 2;
+                        break;
+                    case "INP":
+                        reporte.AccesosMemoria++;
+                        reporte.CostoCiclosEstimado += 2;
+                        break;
+                    case "PRN":
+                        reporte.AccesosMemoria += ContarVariablesEnTexto(inst.Argumento1);
+                        reporte.CostoCiclosEstimado += 1;
                         break;
                     case "ADD":
                     case "SUB":
@@ -160,9 +208,28 @@ namespace AnalizadorLexico_LenguajeZAP
                         reporte.CostoCiclosEstimado += 2;
                         break;
                     case "CALL":
+                        int nArgs = 0;
+                        int.TryParse(inst.Argumento2, out nArgs);
+                        pilaActual = Math.Max(0, pilaActual - nArgs);
+
+                        int j = i + 1;
+                        while (j < codigo.Count && string.Equals(codigo[j].Operacion, "LABEL", StringComparison.OrdinalIgnoreCase))
+                            j++;
+                        if (j < codigo.Count)
+                        {
+                            string opSig = (codigo[j].Operacion ?? "").ToUpperInvariant();
+                            if (opSig == "STO" || opSig == "RET" || opSig == "FJMP" ||
+                                opSig == "ADD" || opSig == "SUB" || opSig == "MUL" || opSig == "DIV" || opSig == "POW" ||
+                                opSig == "EQ" || opSig == "NE" || opSig == "LT" || opSig == "GT" || opSig == "LE" || opSig == "GE" ||
+                                opSig == "AND" || opSig == "OR")
+                            {
+                                pilaActual++;
+                            }
+                        }
                         reporte.CostoCiclosEstimado += 5;
                         break;
                     case "RET":
+                        pilaActual = 0;
                         reporte.CostoCiclosEstimado += 3;
                         break;
                     default:

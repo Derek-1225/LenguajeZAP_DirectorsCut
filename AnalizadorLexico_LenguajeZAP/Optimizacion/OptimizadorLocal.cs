@@ -63,6 +63,32 @@ namespace AnalizadorLexico_LenguajeZAP
                     continue;
                 }
 
+                if (inst.Operador == "INPUT")
+                {
+                    string varIn = inst.Arg1;
+                    if (!string.IsNullOrEmpty(varIn) && varIn != "-")
+                    {
+                        tablaConstantes.Remove(varIn);
+                        tablaCopias.Remove(varIn);
+
+                        var copiasInvIn = new List<string>();
+                        foreach (var kv in tablaCopias)
+                            if (kv.Value == varIn) copiasInvIn.Add(kv.Key);
+                        foreach (var k in copiasInvIn) tablaCopias.Remove(k);
+
+                        var cseInvIn = new List<string>();
+                        foreach (var kv in subexpresiones)
+                        {
+                            var partes = kv.Key.Split('|');
+                            if (partes[1] == varIn || partes[2] == varIn || kv.Value == varIn)
+                                cseInvIn.Add(kv.Key);
+                        }
+                        foreach (var k in cseInvIn) subexpresiones.Remove(k);
+                    }
+                    optimizado.Add(inst);
+                    continue;
+                }
+
                 if (inst.Operador == "CALL")
                 {
                     tablaConstantes.Clear();
@@ -276,6 +302,10 @@ namespace AnalizadorLexico_LenguajeZAP
                     constantesVariables.Remove(actual.Argumento1);
                     if (optimizado.Count > 0 && optimizado[optimizado.Count - 1].Operacion.ToUpperInvariant() == "LIT")
                         constantesVariables[actual.Argumento1] = optimizado[optimizado.Count - 1].Argumento1;
+                }
+                else if (opAct == "INP" && !string.IsNullOrEmpty(actual.Argumento1))
+                {
+                    constantesVariables.Remove(actual.Argumento1);
                 }
 
                 optimizado.Add(actual);

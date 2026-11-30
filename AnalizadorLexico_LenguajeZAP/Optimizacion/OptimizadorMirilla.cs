@@ -54,11 +54,18 @@ namespace AnalizadorLexico_LenguajeZAP
                         var siguiente = lista[i + 1];
 
                         // Eliminación de instrucción semejante/idéntica consecutiva ($x = k; $x = k)
-                        if (actual.Operador == siguiente.Operador &&
+                        bool opSeguroDeduplicar = actual.Operador != "LABEL" && actual.Operador != "FUNC" &&
+                                                  actual.Operador != "ENDFUNC" && actual.Operador != "PARAM" &&
+                                                  actual.Operador != "CALL" && actual.Operador != "RETURN" &&
+                                                  actual.Operador != "PRINT" && actual.Operador != "INPUT" &&
+                                                  actual.Operador != "JUMP" && actual.Operador != "ifFalse" &&
+                                                  actual.Operador != "ifTrue" &&
+                                                  actual.Resultado != actual.Arg1 && actual.Resultado != actual.Arg2;
+                        if (opSeguroDeduplicar &&
+                            actual.Operador == siguiente.Operador &&
                             actual.Arg1 == siguiente.Arg1 &&
                             actual.Arg2 == siguiente.Arg2 &&
-                            actual.Resultado == siguiente.Resultado &&
-                            actual.Operador != "LABEL")
+                            actual.Resultado == siguiente.Resultado)
                         {
                             bitacora.Add($"[Mirilla - Instrucción Semejante] Eliminada repetición: {siguiente}");
                             nueva.Add(actual);
@@ -70,7 +77,7 @@ namespace AnalizadorLexico_LenguajeZAP
                         // Eliminación de asignación sobrescrita sin lectura intermedia ($x = a; $x = b)
                         if (actual.Operador == "=" && siguiente.Operador == "=" &&
                             actual.Resultado == siguiente.Resultado &&
-                            actual.Arg1 != siguiente.Resultado && actual.Arg2 != siguiente.Resultado)
+                            siguiente.Arg1 != actual.Resultado && siguiente.Arg2 != actual.Resultado)
                         {
                             bitacora.Add($"[Mirilla - Escritura Sobrescrita] Eliminada: {actual}");
                             cambio = true;
@@ -189,15 +196,15 @@ namespace AnalizadorLexico_LenguajeZAP
                         string o2 = (i2.Operacion ?? "").ToUpperInvariant();
                         string o3 = (i3.Operacion ?? "").ToUpperInvariant();
 
-                        bool mismaOpCarga = opAct == o2 &&
+                        bool mismaOpCarga = (opAct == "LIT" || opAct == "LOD") && opAct == o2 &&
                                             string.Equals(actual.Argumento1, i2.Argumento1, StringComparison.OrdinalIgnoreCase) &&
                                             string.Equals(actual.Argumento2, i2.Argumento2, StringComparison.OrdinalIgnoreCase);
 
-                        bool mismaOpAlmacen = o1 == o3 &&
+                        bool mismaOpAlmacen = o1 == "STO" && o1 == o3 &&
                                               string.Equals(i1.Argumento1, i3.Argumento1, StringComparison.OrdinalIgnoreCase) &&
                                               string.Equals(i1.Argumento2, i3.Argumento2, StringComparison.OrdinalIgnoreCase);
 
-                        if (mismaOpCarga && mismaOpAlmacen && opAct != "LABEL" && o1 != "LABEL")
+                        if (mismaOpCarga && mismaOpAlmacen)
                         {
                             bitacora.Add($"[Mirilla P - Secuencia Semejante] Eliminada repetición: {i2} / {i3}");
                             nueva.Add(actual);
@@ -213,9 +220,8 @@ namespace AnalizadorLexico_LenguajeZAP
                         var siguiente = lista[i + 1];
                         string opSig = (siguiente.Operacion ?? "").ToUpperInvariant();
 
-                        // Eliminación de instrucción P semejante/idéntica consecutiva
-                        if (opAct == opSig &&
-                            opAct != "LABEL" &&
+                        // Eliminación de instrucción P semejante/idéntica consecutiva (solo saltos incondicionales)
+                        if (opAct == "JMP" && opAct == opSig &&
                             string.Equals(actual.Argumento1, siguiente.Argumento1, StringComparison.OrdinalIgnoreCase) &&
                             string.Equals(actual.Argumento2, siguiente.Argumento2, StringComparison.OrdinalIgnoreCase))
                         {
