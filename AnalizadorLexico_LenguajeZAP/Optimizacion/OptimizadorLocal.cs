@@ -50,8 +50,14 @@ namespace AnalizadorLexico_LenguajeZAP
 
             foreach (var inst in bloque)
             {
+                if (inst.Operador == "PRINT")
+                {
+                    optimizado.Add(inst);
+                    continue;
+                }
+
                 if (inst.Operador == "JUMP" || inst.Operador == "ifFalse" || inst.Operador == "ifTrue" ||
-                    inst.Operador == "PRINT" || inst.Operador == "PARAM" || inst.Operador == "RETURN")
+                    inst.Operador == "PARAM" || inst.Operador == "RETURN")
                 {
                     if (!string.IsNullOrEmpty(inst.Arg1) && inst.Arg1 != "-")
                     {
