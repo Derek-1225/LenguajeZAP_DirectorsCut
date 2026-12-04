@@ -16,8 +16,18 @@ using static System.Windows.Forms.VisualStyles.VisualStyleElement;
 
 namespace AnalizadorLexico_LenguajeZAP
 {
+
     public partial class Form1 : Form
     {
+
+        //Rutas para elaborar el Depurador y el Ensamblador
+        private GeneradorCodigoFinal _ultimoGeneradorFinal;
+        private ResultadoCodigoFinal _ultimoResultadoFinal;
+
+        private readonly string _rutaCarpetaTasm = @"C:\TASM";
+        private readonly string _rutaDosBoxExe = @"C:\Program Files (x86)\DOSBox-0.74-3\DOSBox.exe";
+        private readonly string _nombreCortoDos = "ZAP_PROG";
+
         //Listas para almacenar los tokens extraídos y los tokens completos con su lexema y línea
         private List<string> listaTokensExtraidos = new List<string>();
         private List<(string Token, string Lexema, int Linea)> listaTokensCompletos = new List<(string, string, int)>();
@@ -2295,6 +2305,7 @@ namespace AnalizadorLexico_LenguajeZAP
                     if (resultadoSemantico)
                     {
                         EjecutarGeneracionYOptimizacion();
+                        EjecutarFaseCodigoFinal();
                     }
                     else
                     {
@@ -3822,6 +3833,59 @@ namespace AnalizadorLexico_LenguajeZAP
             if (rtOptMirilla != null) rtOptMirilla.Clear();
         }
 
+        //Codigo Final
+        private void EjecutarFaseCodigoFinal()
+        {
+            try
+            {
+                // Toma el texto del panel izquierdo de Mirilla donde aparece "--- TAC OPTIMIZADO ---"
+                string textoMirilla = rtBitMirilla != null ? rtBitMirilla.Text : string.Empty;
+                var tacOptimizado = GeneradorCodigoFinal.ParsearTacDesdeTexto(textoMirilla);
+
+                if (tacOptimizado == null || tacOptimizado.Count == 0)
+                {
+                    return;
+                }
+
+                _ultimoGeneradorFinal = new GeneradorCodigoFinal(_rutaCarpetaTasm, _rutaDosBoxExe);
+                _ultimoResultadoFinal = _ultimoGeneradorFinal.CompilarYEjecutar(
+                    tacOptimizado,
+                    _nombreCortoDos,
+                    mantenerVentanaDosBoxAbierta: false);
+
+                // Si agregaste un RichTextBox para el código ensamblador (.ASM) en la pestaña "Codigo Final":
+                if (rtCodigoEnsamblador!= null)
+                {
+                    rtCodigoEnsamblador.Text = _ultimoResultadoFinal.CodigoEnsamblador;
+                }
+
+                // Si agregaste un DataGridView para el registro de variables:
+                if (dtgRegistroVariables != null)
+                {
+                    dtgRegistroVariables.DataSource = null;
+                    dtgRegistroVariables.DataSource = _ultimoResultadoFinal.TablaVariables;
+                }
+
+                // Si agregaste un RichTextBox para la pila de llamadas y bitácora de TASM/TLINK:
+                if (rtPilaLlamadas != null)
+                {
+                    rtPilaLlamadas.Text =
+                        "=== PILA DE LLAMADAS Y MARCOS ===\r\n" +
+                        string.Join("\r\n", _ultimoResultadoFinal.PilaLlamadas) +
+                        "\r\n\r\n=== BITÁCORA TASM / TLINK ===\r\n" +
+                        _ultimoResultadoFinal.LogProceso;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    this,
+                    $"Error en la generación de código final: {ex.Message}",
+                    "Código Final",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+        }
 
         private void lblStatusLeft_Click(object sender, EventArgs e)
         {
@@ -3831,6 +3895,32 @@ namespace AnalizadorLexico_LenguajeZAP
         private void tabControl1_SelectedIndexChanged(object sender, EventArgs e)
         {
 
+        }
+
+        private void btnAbrirConsola_Click(object sender, EventArgs e)
+        {
+            if (_ultimoGeneradorFinal == null || _ultimoResultadoFinal == null)
+            {
+                MessageBox.Show(
+                    this,
+                    "Primero compila un programa para generar el archivo .ASM y el .EXE.",
+                    "Consola de Ejecución",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                return;
+            }
+
+            string rutaSalidaTxt = Path.Combine(_rutaCarpetaTasm, "exe", "SALIDA.TXT");
+
+            using (var frmConsola = new FormConsolaEjecucion(
+                _ultimoGeneradorFinal,
+                _nombreCortoDos,
+                _ultimoResultadoFinal.RutaExe,
+                rutaSalidaTxt,
+                _ultimoResultadoFinal.LogProceso))
+            {
+                frmConsola.ShowDialog(this);
+            }
         }
     }   
 }

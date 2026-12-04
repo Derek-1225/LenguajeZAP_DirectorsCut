@@ -158,6 +158,7 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="CodigoFinal\GeneradorCodigoFinal.cs" />
     <Compile Include="CodigoIntermedio\CodigoTresDirecciones.cs" />
     <Compile Include="CompiladorExpresiones.cs" />
     <Compile Include="CodigoIntermedio\Cuadruplo.cs" />
@@ -166,6 +167,12 @@
     </Compile>
     <Compile Include="Form1.Designer.cs">
       <DependentUpon>Form1.cs</DependentUpon>
+    </Compile>
+    <Compile Include="FormConsolaEjecucion.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="FormConsolaEjecucion.Designer.cs">
+      <DependentUpon>FormConsolaEjecucion.cs</DependentUpon>
     </Compile>
     <Compile Include="Optimizacion\GestorOptimizacion.cs" />
     <Compile Include="CodigoIntermedio\InstruccionP.cs" />
@@ -183,6 +190,9 @@
     <Compile Include="Analizadores\ZapParsingResult.cs" />
     <EmbeddedResource Include="Form1.resx">
       <DependentUpon>Form1.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="FormConsolaEjecucion.resx">
+      <DependentUpon>FormConsolaEjecucion.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Properties\Resources.resx">
       <Generator>ResXFileCodeGenerator</Generator>
