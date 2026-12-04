@@ -489,7 +489,6 @@ namespace AnalizadorLexico_LenguajeZAP
         //Evento del boton para analizar el codigo fuente
         private void btnAnalizarCodigo_Click(object sender, EventArgs e)
         {
-
             dtgTablaSimbolos.Rows.Clear();
             tablaSimbolos.Clear();
             tablaFunciones.Clear();
@@ -498,6 +497,7 @@ namespace AnalizadorLexico_LenguajeZAP
             contadorID = 1;
             offsetGlobal = 0;
             offsetLocal = 0;
+
             rTxtTokens.Clear();
             rTxtErrores.Clear();
             int contadorGlobal = 0;
@@ -537,6 +537,7 @@ namespace AnalizadorLexico_LenguajeZAP
                     if (resultadoSemantico)
                     {
                         EjecutarGeneracionYOptimizacion();
+                        EjecutarFaseCodigoFinal();
                     }
                     else
                     {
@@ -2305,7 +2306,6 @@ namespace AnalizadorLexico_LenguajeZAP
                     if (resultadoSemantico)
                     {
                         EjecutarGeneracionYOptimizacion();
-                        EjecutarFaseCodigoFinal();
                     }
                     else
                     {
@@ -3839,7 +3839,7 @@ namespace AnalizadorLexico_LenguajeZAP
             try
             {
                 // Toma el texto del panel izquierdo de Mirilla donde aparece "--- TAC OPTIMIZADO ---"
-                string textoMirilla = rtBitMirilla != null ? rtBitMirilla.Text : string.Empty;
+                string textoMirilla = rtOptMirilla != null ? rtOptMirilla.Text : string.Empty;
                 var tacOptimizado = GeneradorCodigoFinal.ParsearTacDesdeTexto(textoMirilla);
 
                 if (tacOptimizado == null || tacOptimizado.Count == 0)
@@ -3850,8 +3850,7 @@ namespace AnalizadorLexico_LenguajeZAP
                 _ultimoGeneradorFinal = new GeneradorCodigoFinal(_rutaCarpetaTasm, _rutaDosBoxExe);
                 _ultimoResultadoFinal = _ultimoGeneradorFinal.CompilarYEjecutar(
                     tacOptimizado,
-                    _nombreCortoDos,
-                    mantenerVentanaDosBoxAbierta: false);
+                    _nombreCortoDos);
 
                 // Si agregaste un RichTextBox para el código ensamblador (.ASM) en la pestaña "Codigo Final":
                 if (rtCodigoEnsamblador!= null)

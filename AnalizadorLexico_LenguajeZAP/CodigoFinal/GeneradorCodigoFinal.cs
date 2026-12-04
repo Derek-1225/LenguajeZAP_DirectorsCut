@@ -51,9 +51,8 @@ namespace AnalizadorLexico_LenguajeZAP
         /// Pipeline completo: TAC Optimizado -> .ASM -> TASM (.OBJ) -> TLINK (.EXE) -> DOSBox
         /// </summary>
         public ResultadoCodigoFinal CompilarYEjecutar(
-            List<InstruccionIntermedia> tacOptimizado,
-            string nombreBaseDos = "ZAP_OUT",
-            bool mantenerVentanaDosBoxAbierta = true)
+        List<InstruccionIntermedia> tacOptimizado,
+        string nombreBaseDos = "ZAP_OUT")
         {
             var resultado = new ResultadoCodigoFinal();
             var log = new StringBuilder();
@@ -75,39 +74,26 @@ namespace AnalizadorLexico_LenguajeZAP
                 if (File.Exists(rutaSalidaTxt)) File.Delete(rutaSalidaTxt);
 
                 // 1. Traducir TAC Optimizado a Ensamblador x86 (16 bits TASM)
-                log.AppendLine("[1/4] Generando código ensamblador x86 (16-bit TASM) desde TAC Optimizado...");
+                log.AppendLine("[1/3] Generando código ensamblador x86 (16-bit TASM) desde TAC Optimizado...");
                 string codigoAsm = TraducirTacATasm(tacOptimizado, resultado.TablaVariables, resultado.PilaLlamadas);
                 resultado.CodigoEnsamblador = codigoAsm;
                 File.WriteAllText(resultado.RutaAsm, codigoAsm, Encoding.ASCII);
                 log.AppendLine($"      Archivo ASM generado: {resultado.RutaAsm}");
 
-                // 2. Ejecutar TASM -> TLINK -> EXE en DOSBox
-                log.AppendLine("[2/4] Ensamblando con TASM.EXE y enlazando con TLINK.EXE vía DOSBox...");
-                EjecutarPipelineEnDosBox(nombreCorto, mantenerVentanaDosBoxAbierta, log);
+                // 2. Ensamblar con TASM y enlazar con TLINK (sin ejecutar el .EXE ni abrir DOSBox)
+                log.AppendLine("[2/3] Ensamblando con TASM.EXE y enlazando con TLINK.EXE vía DOSBox...");
+                EnsamblarYEnlazarEnDosBox(nombreCorto, log);
 
                 // 3. Verificar generación del .OBJ y .EXE
                 bool existeObj = File.Exists(resultado.RutaObj);
                 bool existeExe = File.Exists(resultado.RutaExe);
 
-                log.AppendLine($"[3/4] Verificación de artefactos: OBJ={(existeObj ? "OK" : "NO GENERADO")}, EXE={(existeExe ? "OK" : "NO GENERADO")}");
+                log.AppendLine($"[3/3] Verificación: OBJ={(existeObj ? "OK" : "NO GENERADO")}, EXE={(existeExe ? "OK" : "NO GENERADO")}");
                 resultado.ExitoEnsamblado = existeExe;
 
-                // 4. Capturar salida de ejecución si se generó SALIDA.TXT
-                if (File.Exists(rutaSalidaTxt))
-                {
-                    resultado.SalidaConsola = File.ReadAllText(rutaSalidaTxt, Encoding.GetEncoding(437));
-                    log.AppendLine("[4/4] Ejecución finalizada. Salida capturada correctamente.");
-                }
-                else if (existeExe)
-                {
-                    resultado.SalidaConsola = "(Ejecutado en ventana interactiva de DOSBox)";
-                    log.AppendLine("[4/4] Ejecutable generado y lanzado en DOSBox.");
-                }
-                else
-                {
-                    resultado.SalidaConsola = "Error: No se generó el ejecutable .EXE. Revisa el código ASM o errores de TASM.";
-                    log.AppendLine("[4/4] Falló la generación del ejecutable.");
-                }
+                resultado.SalidaConsola = existeExe
+                    ? "Ejecutable .EXE listo. Pulsa 'Ejecutar en DOSBox' o 'Capturar Salida' en la consola."
+                    : "Error: No se generó el ejecutable .EXE. Revisa el código ASM o el log de TASM/TLINK.";
             }
             catch (Exception ex)
             {
@@ -119,6 +105,42 @@ namespace AnalizadorLexico_LenguajeZAP
             resultado.LogProceso = log.ToString();
             return resultado;
         }
+
+        private void EnsamblarYEnlazarEnDosBox(string nombreCorto, StringBuilder log)
+        {
+            if (!File.Exists(_rutaDosBoxExe))
+                throw new FileNotFoundException($"No se encontró DOSBox en: {_rutaDosBoxExe}");
+
+            string rutaTasmLog = Path.Combine(CarpetaExe, "TASM_LOG.TXT");
+            if (File.Exists(rutaTasmLog)) File.Delete(rutaTasmLog);
+
+            var args = new StringBuilder();
+            args.Append($"-c \"mount c \\\"{_carpetaRaizTasm}\\\"\" ");
+            args.Append("-c \"c:\" ");
+            args.Append($"-c \"C:\\BIN\\TASM.EXE C:\\asm\\{nombreCorto}.ASM C:\\obj\\{nombreCorto}.OBJ > C:\\exe\\TASM_LOG.TXT\" ");
+            args.Append($"-c \"C:\\BIN\\TLINK.EXE C:\\obj\\{nombreCorto}.OBJ, C:\\exe\\{nombreCorto}.EXE >> C:\\exe\\TASM_LOG.TXT\" ");
+            args.Append("-c \"exit\"");
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = _rutaDosBoxExe,
+                Arguments = args.ToString(),
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+
+            using (var proc = Process.Start(psi))
+            {
+                proc?.WaitForExit(15000);
+            }
+
+            if (File.Exists(rutaTasmLog))
+            {
+                log.AppendLine("--- Salida de TASM / TLINK ---");
+                log.AppendLine(File.ReadAllText(rutaTasmLog, Encoding.GetEncoding(437)).Trim());
+            }
+        }
+
 
         /// <summary>
         /// Traduce la lista de InstruccionIntermedia (TAC Optimizado) a un programa completo TASM .MODEL SMALL.
